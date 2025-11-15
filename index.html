@@ -1,1 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Phillies Offseason Simulator 2026</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
 
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 16px;
+      background: #f5f5f5;
+      box-sizing: border-box;
+    }
+    h1 { margin-bottom: 4px; }
+    .section {
+      background: #ffffff;
+      margin: 12px 0;
+      padding: 14px;
+      border-radius: 10px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 6px;
+      font-size: 0.85rem;
+      text-align: left;
+    }
+    th { background: #fafafa; }
+    input[type="number"] {
+      width: 75px;
+      padding: 3px;
+      font-size: 0.8rem;
+    }
+    input[type="checkbox"] {
+      transform: scale(1.2);
+    }
+    .summary {
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      margin-top: 10px;
+    }
+    .over { background: #ffe5e5; }
+    .under { background: #e3ffe5; }
+  </style>
+</head>
+
+<body>
+
+  <h1>Phillies Offseason Simulator (2026)</h1>
+  <p>Build the 2026 Phillies offseason: sign players, adjust payroll, and track CBT status.</p>
+
+  <!-- SETTINGS -->
+  <div class="section">
+    <h2>Team & Tax Settings</h2>
+
+    <label>2026 CBT Threshold ($M):  
+      <input id="cbtThreshold" type="number" value="244">
+    </label>
+    <br><br>
+
+    <label>Phillies Base CBT Payroll ($M):  
+      <input id="basePayroll" type="number" value="250">
+    </label>
+
+    <p style="font-size:0.75rem; color:#555;">
+      Tip: Change base payroll to simulate trades.  
+      (Trade Castellanos → subtract ~20M, etc.)
+    </p>
+  </div>
+
+
+  <!-- PLAYERS -->
+  <div class="section">
+    <h2>Free Agents / Targets</h2>
+
+    <table id="playersTable">
+      <thead>
+        <tr>
+          <th>Sign?</th>
+          <th>Player</th>
+          <th>Pos</th>
+          <th>Years</th>
+          <th>AAV ($M)</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <p style="font-size:0.75rem; color:#777;">
+      Tap player names or positions to edit them.
+    </p>
+  </div>
+
+
+  <!-- SUMMARY -->
+  <div class="section summary" id="summaryBox">
+    <div>Base Payroll: <strong id="summaryBase">250M</strong></div>
+    <div>Added AAV: <strong id="summaryAav">0M</strong></div>
+    <div>New Payroll: <strong id="summaryTotal">250M</strong></div>
+    <div>CBT Threshold: <strong id="summaryThreshold">244M</strong></div>
+    <div>Status: <strong id="summaryStatus">Over by 6M</strong></div>
+  </div>
+
+
+  <script>
+    // Default offseason target list
+    const players = [
+      { name: "Kyle Schwarber", pos: "DH" },
+      { name: "Ranger Suarez", pos: "SP" },
+      { name: "J.T. Realmuto", pos: "C" },
+      { name: "Top Starter", pos: "SP" },
+      { name: "Power Bat", pos: "LF/RF" },
+      { name: "High-Leverage RP", pos: "RP" },
+      { name: "Custom FA 1", pos: "-" },
+      { name: "Custom FA 2", pos: "-" }
+    ];
+
+    const tableBody = document.querySelector("#playersTable tbody");
+    const summaryBox = document.querySelector("#summaryBox");
+
+    function buildTable() {
+      players.forEach(player => {
+        const row = document.createElement("tr");
+
+        // Checkbox
+        const tdCheck = document.createElement("td");
+        const check = document.createElement("input");
+        check.type = "checkbox";
+        tdCheck.appendChild(check);
+
+        // Editable name
+        const tdName = document.createElement("td");
+        tdName.textContent = player.name;
+        tdName.contentEditable = "true";
+
+        // Editable position
+        const tdPos = document.createElement("td");
+        tdPos.textContent = player.pos;
+        tdPos.contentEditable = "true";
+
+        // Years
+        const tdYears = document.createElement("td");
+        const yearsInput = document.createElement("input");
+        yearsInput.type = "number";
+        yearsInput.value = 4;
+        yearsInput.min = 1;
+        tdYears.appendChild(yearsInput);
+
+        // AAV
+        const tdAav = document.createElement("td");
+        const aavInput = document.createElement("input");
+        aavInput.type = "number";
+        aavInput.value = 20;
+        aavInput.step = 0.5;
+        tdAav.appendChild(aavInput);
+
+        row.appendChild(tdCheck);
+        row.appendChild(tdName);
+        row.appendChild(tdPos);
+        row.appendChild(tdYears);
+        row.appendChild(tdAav);
+        tableBody.appendChild(row);
+
+        // Update totals on change
+        [check, yearsInput, aavInput].forEach(el => {
+          el.addEventListener("input", updateTotals);
+        });
+      });
+    }
+
+    function updateTotals() {
+      const rows = tableBody.querySelectorAll("tr");
+      let addedAav = 0;
+
+      rows.forEach(row => {
+        const sign = row.querySelector("input[type='checkbox']").checked;
+        const aavVal = parseFloat(row.querySelector("td:nth-child(5) input").value);
+
+        if (sign) addedAav += aavVal;
+      });
+
+      const base = parseFloat(document.getElementById("basePayroll").value);
+      const threshold = parseFloat(document.getElementById("cbtThreshold").value);
+      const total = base + addedAav;
+
+      document.getElementById("summaryBase").textContent = base + "M";
+      document.getElementById("summaryAav").textContent = addedAav + "M";
+      document.getElementById("summaryTotal").textContent = total + "M";
+      document.getElementById("summaryThreshold").textContent = threshold + "M";
+
+      const diff = total - threshold;
+      if (diff > 0) {
+        document.getElementById("summaryStatus").textContent =
+          "Over by " + diff.toFixed(1) + "M";
+        summaryBox.classList.add("over");
+        summaryBox.classList.remove("under");
+      } else {
+        document.getElementById("summaryStatus").textContent =
+          "Under by " + Math.abs(diff).toFixed(1) + "M";
+        summaryBox.classList.add("under");
+        summaryBox.classList.remove("over");
+      }
+    }
+
+    // Build UI and calculate default totals
+    buildTable();
+    updateTotals();
+  </script>
+
+</body>
+</html>
